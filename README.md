@@ -1,10 +1,10 @@
 # Hi, I'm Umut 👋
 
-## Software Engineer | TypeScript · React · Next.js · NestJS | Real-time Data, IoT & Regulated Life-Sciences Systems
+## Software Engineer | TypeScript · React · Next.js · NestJS · Python | Real-time Data, IoT & Regulated Life-Sciences Systems
 
-I build production-grade web applications — real-time dashboards, multi-tenant SaaS, and traceability
-systems for GxP-regulated pharmaceutical environments. Open to software-engineering roles across the
-React and Node ecosystems.
+I build web applications and the services behind them: real-time dashboards, multi-tenant SaaS, IoT
+telemetry, and traceability systems for GxP-regulated pharmaceutical environments. Open to
+software-engineering roles across the React, Node, and Python ecosystems.
 
 📍 Tampa, FL · 🌐 [utoker.com](https://www.utoker.com)
 
@@ -12,79 +12,100 @@ React and Node ecosystems.
 
 ## 🚀 Featured Projects
 
-### [ColdTrace](https://www.utoker.com/projects/coldtrace) — Real-time IoT Cold-Chain Monitoring
+### [airmon](https://airmon.utoker.com): Air-Quality Monitor on a Raspberry Pi
 
-A vaccine cold-chain monitoring platform that streams live sensor telemetry to a dashboard with
-interactive maps, excursion alerts, and compliance analytics. Delivers **4,500+ messages/sec to 30
-concurrent clients at sub-350ms p95**, with Recharts views over 100K+ data points and a Node.js
-simulation engine that generates synthetic sensor data to stress-test the UI.
+A Raspberry Pi 4 samples three sensors every 5 seconds and streams the readings to a FastAPI service
+that stores them in SQLite, serves a React + Recharts dashboard, and drives a DIY air purifier. It
+runs unattended at [airmon.utoker.com](https://airmon.utoker.com).
 
-[![ColdTrace demo: a temperature excursion appears live on the map and as an alert](./public/coldtrace_demo.gif)](https://www.utoker.com/projects/coldtrace)
+* **Hand-written sensor drivers:** Sensirion SPS30 particulates (UART, SHDLC framing), Winsen MH-Z19B
+  CO₂ (UART), and GY-21 temperature/humidity (I²C), with only `pyserial` and `smbus2` as
+  dependencies instead of Blinka/CircuitPython.
+* **Replay-safe ingestion:** every reading gets a UUID and lands in a local SQLite queue first. It is
+  marked sent only after a 2xx and retried with exponential backoff (2 s to 120 s), and the server's
+  primary key turns a replayed reading into a counted duplicate instead of a double insert, so
+  readings survive network outages.
+* **Closed-loop purifier control:** the server maps the 5-minute PM2.5 average through a
+  piecewise-linear curve to a fan duty. An ESP32 running ESPHome polls it every 30 s, ramps its PWM
+  fans at most 10 points per step, falls back to a fixed 40% after 4 failed polls, and reports fan
+  RPM. Home Assistant triggers a boost during Litter-Robot visits.
+* **Tiered time-series storage:** raw readings for 14 days, 1-minute aggregates for 90 days, and
+  1-hour aggregates indefinitely; range queries pick the finest tier that fits a 2,000-point budget.
+  A daily systemd job rolls raw rows up, recomputes 20 random aggregate rows per tier from raw, and
+  refuses to prune if any of them mismatch.
 
-▶️ [Watch the full 1-minute demo](https://www.utoker.com/projects/coldtrace) &nbsp;·&nbsp; _Archived: the live site is retired._
+_Tech_: Python, FastAPI, Pydantic, Uvicorn, SQLite, pyserial/smbus2, React 19 + Recharts (Vite, TypeScript), ESP32 + ESPHome, pytest, GitHub Actions (self-hosted runner)
+&nbsp;·&nbsp; [Repo](https://github.com/utoker/airmon)
 
-_Tech_: Next.js 15, React 19, TypeScript, Apollo GraphQL (WebSocket subscriptions), Prisma, PostgreSQL, Recharts, Leaflet, Turborepo, Docker
-&nbsp;·&nbsp; [Repo](https://github.com/utoker/coldtrace)
+Deployment for airmon runs on my own hardware via [**homelab**](https://github.com/utoker/homelab):
+systemd services and timers, Caddy with automatic TLS behind Cloudflare, Cloudflare dynamic DNS,
+nightly encrypted backups mirrored to Cloudflare R2, and a healthchecks.io dead-man's switch that
+checks the whole chain from sensor to public URL.
 
 ---
 
-### [Reqq.cc](https://reqq.cc) — Privacy-minded Edge URL Shortener
+### [Reqq.cc](https://reqq.cc): Privacy-minded URL Shortener
 
-**Sub-40ms global redirects** via Next.js Edge Runtime across 30+ Vercel PoPs. Click analytics stay
-atomic under 1K+ concurrent requests through Postgres stored procedures, with RLS-enforced link
-ownership and tiered Redis rate limiting. Rebuilt from a Pages Router / PlanetScale v1 into App
-Router + Server Actions, dropping client-side state management in favor of React 19 `useActionState`.
+A link shortener with custom slugs. Each redirect resolves through a Postgres function and counts
+the click atomically in a stored procedure, off the response path, so the visitor never waits on the
+write. Row-Level Security enforces link ownership for anonymous and signed-in users, and Upstash Redis
+rate-limits per IP in tiers (redirects 100/min, link creation 10/min, auth 5/min). Rebuilt from a
+Pages Router / Prisma / PlanetScale v1 into App Router + Supabase, with forms on Server Actions and
+React 19 `useActionState`.
 
 ![Reqq.cc Screenshot](./public/reqqcc.gif)
 
-_Tech_: Next.js 15 (Edge Runtime), React 19, TypeScript, Supabase (Postgres), Redis, Vitest
+_Tech_: Next.js 16, React 19, TypeScript, Supabase (Postgres), Upstash Redis, Vitest
 &nbsp;·&nbsp; [Repo](https://github.com/utoker/link-shortener)
 
 ---
 
-### [LaunchKit](https://saas-boilerplate-utokers-projects.vercel.app) — Production SaaS Boilerplate
+### [LaunchKit](https://saas-boilerplate-utokers-projects.vercel.app): SaaS Boilerplate
 
-A 0-to-1 SaaS starter with zero-trust per-user data isolation enforced at the database layer via
+A SaaS starter built 0-to-1 as a single Next.js app on Vercel: per-user data isolation through
 PostgreSQL Row-Level Security, the full Stripe subscription lifecycle (Checkout, Customer Portal,
-3 webhook event types), and real-time AI chat over SSE streaming. Per-user AI quotas are enforced in
-the DB rather than the app; Vitest + RTL coverage spans the DAL, server actions, Stripe webhooks,
-and chat UI.
+3 webhook event types), and streaming AI chat over SSE. The free plan's 100 AI messages a month are
+counted in Postgres and checked before each model call. Vitest + RTL tests cover the DAL, server
+actions, Stripe webhooks, and chat UI.
 
 _Tech_: Next.js 16, React 19, TypeScript (strict), Supabase, Stripe, Anthropic Claude via Vercel AI SDK, Vitest
 &nbsp;·&nbsp; [Repo](https://github.com/utoker/launchkit)
 
 ---
 
-### [airmon](https://airmon.utoker.com) — Air-Quality Telemetry API on a Raspberry Pi
+### [ColdTrace](https://www.utoker.com/projects/coldtrace): Real-time IoT Cold-Chain Monitoring
 
-A FastAPI service that ingests batched sensor readings (PM particulates, CO₂, temperature/humidity)
-from a Raspberry Pi 4 and serves them back over REST. The store is tiered time-series SQLite — raw
-readings for 14 days, 1-minute aggregates for 90 days, 1-hour aggregates indefinitely — with
-automatic tier selection that caps any range query to 200–2,000 points regardless of window size.
+A vaccine cold-chain monitoring platform that streams simulated sensor telemetry to a dashboard with
+interactive maps, excursion alerts, and compliance analytics, using GraphQL subscriptions over
+WebSockets with Redis Pub/Sub fan-out. In the repo's stress test, 150 writes/sec fanned out to 30
+subscribers with p95 write latency under 350ms. Postgres aggregates the 100K+ stored readings behind
+the Recharts dashboards, and a Node.js simulation engine generates the synthetic sensor data.
 
-_Tech_: Python, FastAPI, Pydantic, Uvicorn, SQLite, Raspberry Pi 4
-&nbsp;·&nbsp; [Repo](https://github.com/utoker/airmon)
+[![ColdTrace demo: a temperature excursion appears live on the map and as an alert](./public/coldtrace_demo.gif)](https://www.utoker.com/projects/coldtrace)
 
-Deployment for airmon runs on my own hardware via
-[**homelab**](https://github.com/utoker/homelab) — systemd units, a Caddy reverse proxy for custom
-subdomains, a dynamic-DNS updater, and backup/restore scripts.
+▶️ [Watch the full 1-minute demo](https://www.utoker.com/projects/coldtrace) &nbsp;·&nbsp; _Archived: the live site is retired._
+
+_Tech_: Next.js 15, React 19, TypeScript, Apollo GraphQL (WebSocket subscriptions), Redis Pub/Sub, Prisma, PostgreSQL, Recharts, Leaflet, Turborepo, Docker
+&nbsp;·&nbsp; [Repo](https://github.com/utoker/coldtrace)
 
 ---
 
 ## 👨‍💻 About Me & My Stack
 
 * **Current work:** Technical Specialist (Contract) at **Advanco SA**, supporting and implementing
-  GxP-regulated MES/LES deployments for enterprise pharmaceutical clients — Level 2 production
-  support, version upgrades, connector integrations, and IQ/OQ/PQ qualification.
-* **Previously:** Sole engineer at **Tracius**, building a multi-tenant, GS1-compliant (EPCIS 2.0)
-  pharmaceutical serialization platform 0-to-1 — NestJS, Next.js, Prisma, and a Turborepo monorepo,
-  with a GS1 Digital Link resolver load-tested to sub-500ms p95.
+  GxP-regulated MES/LES deployments for enterprise pharmaceutical clients: Level 2 production
+  support, version upgrades, connector integrations, and IQ/OQ qualification protocols with site
+  acceptance testing (SAT).
+* **Previously:** Full-Stack Engineer (Contract) at **Tracius**, the sole engineer building a
+  multi-tenant pharmaceutical serialization platform 0-to-1 as a demo-ready MVP: a Turborepo monorepo
+  (NestJS, Next.js, Prisma, PostgreSQL) with EPCIS event capture and a GS1-conformant Digital Link
+  resolver.
 * **Core stack:** TypeScript, React, Next.js, Node.js, NestJS, GraphQL, Prisma, PostgreSQL, Redis,
   Python (FastAPI/Django), Docker, AWS, Azure, Zustand, Recharts, Leaflet.
 * **Domain:** GxP · GAMP 5 · 21 CFR Part 11 · DSCSA · EU FMD · GS1 Digital Link · EPCIS · MES/LES ·
   serialization & track-and-trace.
 * **Education & certs:**
-  * M.S. Software Engineering (Domain-Driven Design), Western Governors University — 2026
+  * M.S. Software Engineering (Domain-Driven Design), Western Governors University, 2026
   * AWS Certified Cloud Practitioner
   * Microsoft Azure Fundamentals (AZ-900)
   * Apollo GraphQL Associate
