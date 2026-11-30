@@ -18,29 +18,29 @@ A Raspberry Pi 4 samples three sensors every 5 seconds and streams the readings 
 that stores them in SQLite, serves a React + Recharts dashboard, and drives a DIY air purifier. It
 runs unattended at [airmon.utoker.com](https://airmon.utoker.com).
 
-* **Hand-written sensor drivers:** Sensirion SPS30 particulates (UART, SHDLC framing), Winsen MH-Z19B
-  CO₂ (UART), and GY-21 temperature/humidity (I²C), with only `pyserial` and `smbus2` as
-  dependencies instead of Blinka/CircuitPython.
+* **Sensor drivers on `pyserial` and `smbus2` alone:** Sensirion SPS30 particulates (UART, SHDLC
+  framing), Winsen MH-Z19B CO₂ (UART), and GY-21 temperature/humidity (I²C), without
+  Blinka/CircuitPython.
 * **Replay-safe ingestion:** every reading gets a UUID and lands in a local SQLite queue first. It is
   marked sent only after a 2xx and retried with exponential backoff (2 s to 120 s), and the server's
   primary key turns a replayed reading into a counted duplicate instead of a double insert, so
-  readings survive network outages.
+  readings survive server restarts.
 * **Closed-loop purifier control:** the server maps the 5-minute PM2.5 average through a
   piecewise-linear curve to a fan duty. An ESP32 running ESPHome polls it every 30 s, ramps its PWM
   fans at most 10 points per step, falls back to a fixed 40% after 4 failed polls, and reports fan
   RPM. Home Assistant triggers a boost during Litter-Robot visits.
 * **Tiered time-series storage:** raw readings for 14 days, 1-minute aggregates for 90 days, and
   1-hour aggregates indefinitely; range queries pick the finest tier that fits a 2,000-point budget.
-  A daily systemd job rolls raw rows up, recomputes 20 random aggregate rows per tier from raw, and
-  refuses to prune if any of them mismatch.
+  A daily systemd job rolls raw rows up. Before each prune, a check confirms that every bucket about
+  to lose rows is fully counted in the tier above, and refuses to prune otherwise.
 
 _Tech_: Python, FastAPI, Pydantic, Uvicorn, SQLite, pyserial/smbus2, React 19 + Recharts (Vite, TypeScript), ESP32 + ESPHome, pytest, GitHub Actions (self-hosted runner)
 &nbsp;·&nbsp; [Repo](https://github.com/utoker/airmon)
 
 Deployment for airmon runs on my own hardware via [**homelab**](https://github.com/utoker/homelab):
 systemd services and timers, Caddy with automatic TLS behind Cloudflare, Cloudflare dynamic DNS,
-nightly encrypted backups mirrored to Cloudflare R2, and a healthchecks.io dead-man's switch that
-checks the whole chain from sensor to public URL.
+nightly backups mirrored to Cloudflare R2 (secrets and Home Assistant data GPG-encrypted), and a
+healthchecks.io dead-man's switch that checks the whole chain from sensor to public URL.
 
 ---
 
@@ -48,7 +48,7 @@ checks the whole chain from sensor to public URL.
 
 A link shortener with custom slugs. Each redirect resolves through a Postgres function and counts
 the click atomically in a stored procedure, off the response path, so the visitor never waits on the
-write. Row-Level Security enforces link ownership for anonymous and signed-in users, and Upstash Redis
+write. Row-Level Security limits link reads to their owners, and Upstash Redis
 rate-limits per IP in tiers (redirects 100/min, link creation 10/min, auth 5/min). Rebuilt from a
 Pages Router / Prisma / PlanetScale v1 into App Router + Supabase, with forms on Server Actions and
 React 19 `useActionState`.
@@ -63,8 +63,8 @@ _Tech_: Next.js 16, React 19, TypeScript, Supabase (Postgres), Upstash Redis, Vi
 ### [LaunchKit](https://saas-boilerplate-utokers-projects.vercel.app): SaaS Boilerplate
 
 A SaaS starter built 0-to-1 as a single Next.js app on Vercel: per-user data isolation through
-PostgreSQL Row-Level Security, the full Stripe subscription lifecycle (Checkout, Customer Portal,
-3 webhook event types), and streaming AI chat over SSE. The free plan's 100 AI messages a month are
+PostgreSQL Row-Level Security, Stripe Checkout and Customer Portal with 3 webhook event types, and
+streaming AI chat over SSE. The free plan's 100 AI messages a month are
 counted in Postgres and checked before each model call. Vitest + RTL tests cover the DAL, server
 actions, Stripe webhooks, and chat UI.
 
@@ -78,8 +78,9 @@ _Tech_: Next.js 16, React 19, TypeScript (strict), Supabase, Stripe, Anthropic C
 A vaccine cold-chain monitoring platform that streams simulated sensor telemetry to a dashboard with
 interactive maps, excursion alerts, and compliance analytics, using GraphQL subscriptions over
 WebSockets with Redis Pub/Sub fan-out. In the repo's stress test, 150 writes/sec fanned out to 30
-subscribers with p95 write latency under 350ms. Postgres aggregates the 100K+ stored readings behind
-the Recharts dashboards, and a Node.js simulation engine generates the synthetic sensor data.
+subscribers with p95 write latency under 350ms. The Recharts dashboards sit over 100K+ stored
+readings, and each chart computes its stats in the browser from at most 1,000 readings per device.
+A Node.js simulation engine generates the synthetic sensor data.
 
 [![ColdTrace demo: a temperature excursion appears live on the map and as an alert](./public/coldtrace_demo.gif)](https://www.utoker.com/projects/coldtrace)
 
